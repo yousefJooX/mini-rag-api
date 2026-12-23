@@ -41,7 +41,13 @@ uv sync --locked
 uv run uvicorn main:app --reload --host 127.0.0.1 --port 5000
 ```
 
-Open [Swagger UI](http://127.0.0.1:5000/docs) to explore the API. The app opens its local Qdrant database at startup.
+Open [the Arabic research workspace](http://127.0.0.1:5000/) to search an indexed project or upload and prepare documents. Use the theme button in the header to switch between the light and dark appearance. In the workspace settings, use the same alphanumeric project ID for uploads, indexing, and research. The example in the workspace is demonstration content. The live search and answer controls use the project's configured models and real index.
+
+Open [Swagger UI](http://127.0.0.1:5000/docs) to explore the API. The app opens its local Qdrant database at startup. The workspace is served from the same FastAPI process and needs no JavaScript build step.
+
+The workspace header uses a [library photo from Unsplash](https://images.unsplash.com/photo-1535905496755-26ae35d0ae54). The bundled Meezan Sans subsets are based on IBM Plex Sans Arabic. Their license and the Noto Naskh Arabic license are in `src/web/assets/`.
+
+Upload TXT files or PDFs with selectable text. Scanned PDFs are not supported: processing one returns HTTP 400 with the `file_has_no_text` signal.
 
 ## Try a question
 

@@ -2,8 +2,11 @@
 
 import logging
 from contextlib import ExitStack, asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pymongo import AsyncMongoClient
 
 from helpers.config import get_settings
@@ -32,7 +35,8 @@ async def lifespan(app: FastAPI):
         app.state.embedding_client = factory.create_embedding_provider()
         if app.state.embedding_client is None:
             logger.info(
-                "No embedding backend configured. NLP indexing, search, and answers are unavailable."
+                "No embedding backend configured. "
+                "NLP indexing, search, and answers are unavailable."
             )
 
         vector_db = vector_db_factory.create()
@@ -65,3 +69,12 @@ app = FastAPI(lifespan=lifespan)
 app.include_router(base.base_router)
 app.include_router(data.data_router)
 app.include_router(nlp.nlp_router)
+
+web_directory = Path(__file__).with_name("web")
+app.mount("/ui", StaticFiles(directory=web_directory / "assets"), name="web-assets")
+
+
+@app.get("/", include_in_schema=False)
+async def research_workspace() -> FileResponse:
+    """Serve the research workspace from the same origin as the API."""
+    return FileResponse(web_directory / "index.html")

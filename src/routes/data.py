@@ -6,6 +6,7 @@ from typing import Annotated
 import aiofiles
 from aiofiles.os import remove as remove_file
 from fastapi import APIRouter, Depends, Request, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from pymongo.errors import ConnectionFailure, WriteConcernError
@@ -141,11 +142,10 @@ async def process_endpoint(request: Request, project_id: str, payload: ProcessRe
 
     process_controller = ProcessController(project_id=project_id)
     chunk_model = ChunkModel(db_client=database)
-    processed_files = 0
-    inserted_chunks = 0
+    records_by_file = []
     file_chunks = []
     for file_id, asset_id in files_to_process:
-        file_content = process_controller.get_file_content(file_id=file_id)
+        file_content = await run_in_threadpool(process_controller.get_file_content, file_id)
         if not file_content:
             logger.error("Error while processing file: %s", file_id)
             if requested_file_id is not None:
@@ -165,9 +165,13 @@ async def process_endpoint(request: Request, project_id: str, payload: ProcessRe
             overlap_size=payload.overlap_size,
         )
         if not file_chunks:
+            # A scanned PDF opens normally, but its pages hold images instead of text.
             return JSONResponse(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                content={"signal": ResponseSignal.FILE_PROCESSING_FAILED.value},
+                content={
+                    "signal": ResponseSignal.FILE_HAS_NO_TEXT.value,
+                    "file_id": file_id,
+                },
             )
 
         chunk_records = [
@@ -181,17 +185,19 @@ async def process_endpoint(request: Request, project_id: str, payload: ProcessRe
             for order, chunk in enumerate(file_chunks, start=1)
         ]
 
-        # Keep existing chunks until the first file has been split successfully.
-        if payload.do_reset == 1 and processed_files == 0:
-            await chunk_model.delete_chunk_by_project_id(project_id=project.id)
+        records_by_file.append(chunk_records)
 
+    # A failure during extraction must leave the existing project chunks available.
+    if payload.do_reset == 1 and records_by_file:
+        await chunk_model.delete_chunk_by_project_id(project_id=project.id)
+    inserted_chunks = 0
+    for chunk_records in records_by_file:
         inserted_chunks += await chunk_model.insert_chunks_bulk(chunks=chunk_records)
-        processed_files += 1
 
     response_content = {
         "signal": ResponseSignal.FILE_PROCESSED_SUCCESSFULLY.value,
         "inserted_chunks": inserted_chunks,
-        "processed_files": processed_files,
+        "processed_files": len(records_by_file),
     }
     if requested_file_id is not None:
         response_content["file_id"] = requested_file_id

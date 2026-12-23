@@ -14,6 +14,7 @@ class ResponseSignal(str, Enum):
     FILE_UPLOAD_FAILED = "File upload failed. Please try again."
     FILE_PROCESSED_SUCCESSFULLY = "File processed successfully."
     FILE_PROCESSING_FAILED = "File processing failed. Please try again."
+    FILE_HAS_NO_TEXT = "file_has_no_text"
     NO_FILES_ERROR = "not_found_files"
     FILE_ID_ERROR = "no_file_found_with_this_id"
     PROJECT_NOT_FOUND = "project_not_found"
