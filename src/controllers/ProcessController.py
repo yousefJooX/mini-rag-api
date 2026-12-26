@@ -1,12 +1,18 @@
 """Load saved files and split their text into smaller documents for RAG."""
 
+import os
+from threading import Lock
+
+from langchain_community.document_loaders import PyMuPDFLoader, TextLoader
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+from models import ProcessingEnum
+
 from .BaseController import BaseController
 from .ProjectController import ProjectController
-import os
-from langchain_community.document_loaders import TextLoader
-from langchain_community.document_loaders import  PyMuPDFLoader
-from models  import ProcessingEnum
-from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+# PyMuPDF is not thread-safe, so only one PDF is read at a time.
+_pdf_lock = Lock()
 
 
 class ProcessController(BaseController):
@@ -52,6 +58,9 @@ class ProcessController(BaseController):
         loader = self.get_file_loader(file_id=file_id)
         if loader is None:
             return None
+        if isinstance(loader, PyMuPDFLoader):
+            with _pdf_lock:
+                return loader.load()
         return loader.load()
 
     def  process_file_content(self,

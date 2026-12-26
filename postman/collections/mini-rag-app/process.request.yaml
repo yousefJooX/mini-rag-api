@@ -1,4 +1,15 @@
 $kind: http-request
-url: ""
-method: GET
+description: >-
+  Process an uploaded TXT file or a PDF with selectable text.
+  A file without text, such as a scanned PDF, returns status 400 with the file_has_no_text signal.
+url: "{{api}}/api/v1/data/process/{{project_id}}"
+method: POST
+body:
+  type: json
+  content: |
+    {
+      "file_id": "{{file_id}}",
+      "chunk_size": 500,
+      "overlap_size": 75
+    }
 order: 3000
